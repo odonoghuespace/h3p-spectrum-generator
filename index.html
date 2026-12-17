@@ -1,0 +1,129 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>H3+ Spectrum Generator</title>
+  <meta name="description" content="Model H3+ emission spectra for any temperature, column density and spectral resolving power. A browser port of h3ppy.">
+  <link rel="stylesheet" href="style.css?v=2">
+</head>
+<body>
+  <header class="top">
+    <div>
+      <p class="eyebrow">Giant planet ionospheres</p>
+      <h1>H<sub>3</sub><sup>+</sup> Spectrum Generator</h1>
+    </div>
+    <div class="readouts" aria-live="polite">
+      <div><span>Total emission (all λ)</span><strong id="eOut">–</strong></div>
+      <div><span>Emission in window</span><strong id="wOut">–</strong></div>
+      <div><span>Peak (W m⁻² sr⁻¹ µm⁻¹)</span><strong id="pOut">–</strong></div>
+    </div>
+  </header>
+
+  <main class="layout">
+    <aside class="controls" aria-label="Model settings">
+      <section>
+        <label for="tRange">Temperature <output id="tOut"></output></label>
+        <div class="pair">
+          <input id="tRange" type="range" min="100" max="5000" step="10" value="800" aria-label="Temperature slider">
+          <input id="tNum" type="number" min="100" max="5000" step="10" value="800" aria-label="Temperature in kelvin"><span class="unit">K</span>
+        </div>
+      </section>
+
+      <section>
+        <label for="nRange">Column density <output id="nOut"></output></label>
+        <div class="pair">
+          <input id="nRange" type="range" min="12" max="19" step="0.05" value="16" aria-label="Column density slider (log scale)">
+          <input id="nNum" type="text" inputmode="decimal" value="1e16" aria-label="Column density in per square metre"><span class="unit">m⁻²</span>
+        </div>
+      </section>
+
+      <section>
+        <label for="rRange">Resolving power R <output id="rOut"></output></label>
+        <input id="rRange" class="wide" type="range" min="2" max="5.3" step="0.005" value="3.4" aria-label="Resolving power slider (log scale)">
+        <div class="pair">
+          <input id="rNum" type="number" min="10" max="200000" step="1" value="2500" aria-label="Resolving power">
+          <div class="chips inline" id="rPresets">
+            <button type="button" data-r="100" title="Very low resolution, e.g. JWST NIRSpec PRISM (approximate)">100</button>
+            <button type="button" data-r="2700" title="e.g. JWST NIRSpec G395H (approximate)">2,700</button>
+            <button type="button" data-r="25000" title="e.g. Keck NIRSPEC (approximate)">25k</button>
+            <button type="button" data-r="75000" title="e.g. IRTF iSHELL (approximate)">75k</button>
+          </div>
+        </div>
+        <p class="note" id="widthNote"></p>
+      </section>
+
+      <section>
+        <label for="wMin">Wavelength window (µm)</label>
+        <div class="pair">
+          <input id="wMin" type="number" min="0.5" max="10" step="0.01" value="3.0" aria-label="Window start in micrometres">
+          <span class="dash">–</span>
+          <input id="wMax" type="number" min="0.5" max="10" step="0.01" value="4.2" aria-label="Window end in micrometres">
+        </div>
+        <div class="chips" id="wPresets">
+          <button type="button" data-w="all" title="Whole line list">All</button>
+          <button type="button" data-w="0.5,1.3" title="Visible and near-infrared overtones (MiZATeP list)">0.5–1.3</button>
+          <button type="button" data-w="2.0,2.5" title="Overtone and hot bands">K</button>
+          <button type="button" data-w="3.0,4.2" title="Fundamental ν2 band">L</button>
+          <button type="button" data-w="3.94,4.0" title="Q branch">Q branch</button>
+          <button type="button" data-w="4.4,5.4">M</button>
+        </div>
+      </section>
+
+      <section>
+        <span class="label">Line list</span>
+        <div class="seg" role="group" aria-label="Line list">
+          <button type="button" id="listH3ppy" aria-pressed="true" title="Neale, Miller &amp; Tennyson (1996) subset shipped with h3ppy">h3ppy · 1.3–6.7 µm</button>
+          <button type="button" id="listMizatep" aria-pressed="false" title="MiZATeP (Mizus et al. 2017; Bowesman et al. 2023) via ExoMol">MiZATeP · 0.5–10 µm</button>
+        </div>
+        <p class="note" id="listNote"></p>
+      </section>
+
+      <section>
+        <span class="label">Display</span>
+        <div class="seg" role="group" aria-label="Radiance axis">
+          <button type="button" id="linScale" aria-pressed="true">Linear</button>
+          <button type="button" id="logScale" aria-pressed="false">Log</button>
+        </div>
+        <label class="check" for="bbMode">Blackbody at T
+          <select id="bbMode">
+            <option value="off" selected>Off</option>
+            <option value="true">True scale</option>
+            <option value="scaled">Scaled to H₃⁺ peak</option>
+          </select>
+        </label>
+        <div class="row">
+          <button type="button" id="pin" title="Keep this curve on the plot for comparison">Pin curve</button>
+          <button type="button" id="clearPins" disabled>Clear pinned</button>
+        </div>
+      </section>
+
+      <section>
+        <span class="label">Download</span>
+        <div class="row">
+          <button type="button" id="csv" title="Spectrum over the visible range as CSV">CSV</button>
+          <button type="button" id="png" title="Plot as PNG">PNG</button>
+        </div>
+      </section>
+    </aside>
+
+    <section class="plot" aria-label="Spectrum">
+      <canvas id="plot" role="img" aria-label="Modelled H3+ spectral radiance against wavelength"></canvas>
+      <div class="tip" id="tip" hidden></div>
+      <p class="hint">Drag to zoom · scroll to zoom · double-click to reset</p>
+    </section>
+  </main>
+
+  <footer class="credits">
+    Model: port of <a href="https://github.com/henrikmelin/h3ppy" target="_blank" rel="noopener">h3ppy</a> (H. Melin) ·
+    Line list: Neale, Miller &amp; Tennyson (1996), <a href="https://doi.org/10.1086/177341" target="_blank" rel="noopener">ApJ 464, 516</a> ·
+    Extended list: MiZATeP, Mizus et al. (2017), <a href="https://doi.org/10.1093/mnras/stx502" target="_blank" rel="noopener">MNRAS 468, 1717</a>; Bowesman et al. (2023), <a href="https://doi.org/10.1093/mnras/stad050" target="_blank" rel="noopener">MNRAS 519, 6333</a>, via <a href="https://www.exomol.com" target="_blank" rel="noopener">ExoMol</a> ·
+    Q(T) and total emission: Miller et al. (2013), <a href="https://doi.org/10.1021/jp312468b" target="_blank" rel="noopener">J. Phys. Chem. A 117, 9770</a> ·
+    LTE emission, optically thin
+  </footer>
+
+  <script src="h3p-lines.js?v=1"></script>
+  <script src="h3p-model.js?v=3"></script>
+  <script src="app.js?v=3"></script>
+</body>
+</html>
