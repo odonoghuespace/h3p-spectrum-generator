@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>H3+ Spectrum Generator</title>
   <meta name="description" content="Model H3+ emission spectra for any temperature, column density and spectral resolving power. A browser port of h3ppy.">
-  <link rel="stylesheet" href="style.css?v=2">
+  <link rel="stylesheet" href="style.css?v=3">
 </head>
 <body>
   <header class="top">
@@ -98,18 +98,17 @@
         </div>
       </section>
 
-      <section>
-        <span class="label">Download</span>
-        <div class="row">
-          <button type="button" id="csv" title="Spectrum over the visible range as CSV">CSV</button>
-          <button type="button" id="png" title="Plot as PNG">PNG</button>
-        </div>
-      </section>
     </aside>
 
     <section class="plot" aria-label="Spectrum">
       <canvas id="plot" role="img" aria-label="Modelled H3+ spectral radiance against wavelength"></canvas>
       <div class="tip" id="tip" hidden></div>
+      <div class="dl" role="group" aria-label="Download">
+        <span>Download</span>
+        <button type="button" id="csv" title="Spectrum over the visible range as CSV (wavelength, radiance)">Spectrum CSV</button>
+        <button type="button" id="png" title="Plot as PNG image">PNG</button>
+        <button type="button" id="eps" title="Plot as vector EPS, white background for print">EPS</button>
+      </div>
       <p class="hint">Drag to zoom · scroll to zoom · double-click to reset</p>
     </section>
   </main>
@@ -124,6 +123,6 @@
 
   <script src="h3p-lines.js?v=1"></script>
   <script src="h3p-model.js?v=3"></script>
-  <script src="app.js?v=3"></script>
+  <script src="app.js?v=4"></script>
 </body>
 </html>

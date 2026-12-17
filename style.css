@@ -70,3 +70,7 @@ input.wide { display: block; width: 100%; margin: 2px 0 8px; accent-color: var(-
 .seg button { white-space: nowrap; }
 .note.warn { color: #e2b86b; }
 .note button { padding: 1px 6px; margin-left: 4px; background: #16202c; border: 1px solid #344255; border-radius: 4px; color: var(--text); cursor: pointer; font-size: 11px; }
+.dl { position: absolute; left: 14px; bottom: 3px; display: flex; align-items: center; gap: 5px; font-size: 11px; color: var(--muted); }
+.dl span { margin-right: 2px; }
+.dl button { padding: 2px 8px; background: #16202c; border: 1px solid #344255; border-radius: 5px; cursor: pointer; font-size: 11px; }
+.dl button:hover { border-color: #23b39b; }

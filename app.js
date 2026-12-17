@@ -431,5 +431,100 @@
     save(stem() + '.png', out.toDataURL('image/png'));
   });
 
+  // ---------- EPS: a small Canvas 2D stand-in that writes PostScript ----------
+  // Light print colours; curve colours are kept.
+  const PRINT = { '#0b1016': '#ffffff', '#1b2532': '#e1e5ea', '#8b98a8': '#333333', '#cfd8e3': '#111111',
+    '#3a4a5e': '#555555', '#6f7e8f': '#555555', [BB_COLOR]: '#6b7785' };
+  const SUPCH = '⁰¹²³⁴⁵⁶⁷⁸⁹⁻⁺';
+  const SUPTO = '0123456789-+';
+  const ASCII = { '–': '-', '—': '-', '′': "'", '→': '->', '−': '-' };
+  const measurer = document.createElement('canvas').getContext('2d');
+  function textRuns(text, size) {
+    const runs = [];
+    for (const ch of text) {
+      const k = SUPCH.indexOf(ch);
+      const sup = k >= 0, c = sup ? SUPTO[k] : (ASCII[ch] || (ch.charCodeAt(0) < 256 ? ch : '?'));
+      const last = runs[runs.length - 1];
+      if (last && last.sup === sup) last.s += c; else runs.push({ sup, s: c });
+    }
+    for (const r of runs) {
+      r.size = r.sup ? size * 0.7 : size;
+      r.rise = r.sup ? size * 0.38 : 0;
+      measurer.font = r.size + 'px Arial, Helvetica, sans-serif';
+      r.w = measurer.measureText(r.s).width;
+    }
+    return runs;
+  }
+  const psStr = t => '(' + [...t].map(ch => {
+    const c = ch.charCodeAt(0);
+    if (ch === '(' || ch === ')' || ch === '\\') return '\\' + ch;
+    return c > 126 ? '\\' + c.toString(8).padStart(3, '0') : ch;
+  }).join('') + ')';
+  function psColor(css) {
+    css = PRINT[css.toLowerCase()] || css;
+    let r = 0, g = 0, b = 0;
+    const m = css.match(/^#([0-9a-f]{6})$/i), q = css.match(/rgba?\(([^)]+)\)/);
+    if (m) { const v = parseInt(m[1], 16); r = v >> 16; g = (v >> 8) & 255; b = v & 255; }
+    else if (q) [r, g, b] = q[1].split(',').map(Number);
+    return [r, g, b].map(v => (v / 255).toFixed(3)).join(' ') + ' setrgbcolor';
+  }
+  function epsContext(W, H) {
+    const out = [], f = v => +v.toFixed(2);
+    let st = { fillStyle: '#000000', strokeStyle: '#000000', lineWidth: 1, font: '12px sans-serif',
+      textAlign: 'start', textBaseline: 'alphabetic', lineJoin: 'miter', dash: [] };
+    const stack = [];
+    const fontSize = () => parseFloat(st.font) || 12;
+    const pen = () => `${psColor(st.strokeStyle)} ${f(st.lineWidth)} setlinewidth ${st.lineJoin === 'round' ? 1 : 0} setlinejoin [${st.dash.join(' ')}] 0 setdash`;
+    const ctx = {
+      save() { stack.push({ ...st, dash: st.dash.slice() }); out.push('gsave'); },
+      restore() { if (stack.length) st = stack.pop(); out.push('grestore'); },
+      translate(x, y) { out.push(`${f(x)} ${f(y)} translate`); },
+      rotate(a) { out.push(`${f(a * 180 / Math.PI)} rotate`); },
+      scale(x, y) { out.push(`${x} ${y} scale`); },
+      setLineDash(d) { st.dash = d.slice(); },
+      beginPath() { out.push('newpath'); },
+      moveTo(x, y) { out.push(`${f(x)} ${f(y)} m`); },
+      lineTo(x, y) { out.push(`${f(x)} ${f(y)} l`); },
+      rect(x, y, w, h) { out.push(`${f(x)} ${f(y)} ${f(w)} ${f(h)} re`); },
+      arc(x, y, r, a0, a1) { out.push(`${f(x)} ${f(y)} ${f(r)} ${f(a0 * 180 / Math.PI)} ${f(a1 * 180 / Math.PI)} arc`); },
+      closePath() { out.push('closepath'); },
+      stroke() { out.push(`gsave ${pen()} stroke grestore`); },
+      fill() { out.push(`gsave ${psColor(st.fillStyle)} fill grestore`); },
+      clip() { out.push('clip'); },
+      fillRect(x, y, w, h) { out.push(`${psColor(st.fillStyle)} ${f(x)} ${f(y)} ${f(w)} ${f(h)} rectfill`); },
+      strokeRect(x, y, w, h) { out.push(`gsave ${pen()} ${f(x)} ${f(y)} ${f(w)} ${f(h)} rectstroke grestore`); },
+      measureText(t) { return { width: textRuns(t, fontSize()).reduce((a, r) => a + r.w, 0) }; },
+      fillText(t, x, y) {
+        const size = fontSize(), runs = textRuns(t, size), w = runs.reduce((a, r) => a + r.w, 0);
+        const dx = st.textAlign === 'center' ? -w / 2 : st.textAlign === 'right' || st.textAlign === 'end' ? -w : 0;
+        const dy = { top: 0.78, middle: 0.35, bottom: -0.21, alphabetic: 0 }[st.textBaseline] * size;
+        out.push(`gsave ${psColor(st.fillStyle)} ${f(x + dx)} ${f(y + dy)} translate 1 -1 scale 0 0 moveto`);
+        for (const r of runs) out.push(`/HelvL ${f(r.size)} selectfont 0 ${f(r.rise)} rmoveto ${psStr(r.s)} show 0 ${f(-r.rise)} rmoveto`);
+        out.push('grestore');
+      },
+      document(title) {
+        return ['%!PS-Adobe-3.0 EPSF-3.0', `%%BoundingBox: 0 0 ${W} ${H}`, `%%Title: ${title}`,
+          '%%Creator: H3+ Spectrum Generator (odonoghuespace.github.io/h3p-spectrum-generator)', '%%LanguageLevel: 2',
+          '%%Pages: 1', '%%EndComments', '%%BeginProlog',
+          '/Helvetica findfont dup length dict begin { 1 index /FID ne { def } { pop pop } ifelse } forall',
+          '/Encoding ISOLatin1Encoding def currentdict end /HelvL exch definefont pop',
+          '/m { moveto } bind def /l { lineto } bind def',
+          '/re { 4 2 roll moveto 1 index 0 rlineto 0 exch rlineto neg 0 rlineto closepath } bind def',
+          '%%EndProlog', '%%Page: 1 1', 'gsave', `0 ${H} translate 1 -1 scale`, ...out, 'grestore', 'showpage', '%%EOF', ''].join('\n');
+      },
+    };
+    for (const k of ['fillStyle', 'strokeStyle', 'lineWidth', 'font', 'textAlign', 'textBaseline', 'lineJoin']) {
+      Object.defineProperty(ctx, k, { get: () => st[k], set: v => { st[k] = v; } });
+    }
+    return ctx;
+  }
+  $('eps').addEventListener('click', () => {
+    const W = 960, H = 540, ctx = epsContext(W, H);
+    render(ctx, W, H, { credit: true });
+    const url = URL.createObjectURL(new Blob([ctx.document(stem())], { type: 'application/postscript' }));
+    save(stem() + '.eps', url);
+    setTimeout(() => URL.revokeObjectURL(url), 2000);
+  });
+
   update(true);
 })();
