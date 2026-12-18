@@ -11,6 +11,8 @@ button, input { font: inherit; color: inherit; }
 
 .top { display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: 12px 24px;
   padding: 14px 20px 12px; border-bottom: 1px solid var(--line); }
+.more-anim { display: inline-block; margin: 0 0 7px; color: #9aa8b6; font-size: 12px; font-weight: 500; letter-spacing: 0; text-transform: none; text-decoration: none; }
+.more-anim:hover, .more-anim:focus-visible { color: #fff; text-decoration: underline; }
 .eyebrow { margin: 0; color: #6fd3a8; font-size: 11px; font-weight: 600; letter-spacing: .06em; text-transform: uppercase; }
 h1 { margin: 2px 0 0; font-size: 22px; font-weight: 700; }
 .readouts { display: flex; flex-wrap: wrap; gap: 8px 22px; }
